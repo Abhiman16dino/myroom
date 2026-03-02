@@ -1,0 +1,85 @@
+import bpy
+
+# 1. Clear the scene of previous meshes
+bpy.ops.object.select_all(action='DESELECT')
+for obj in bpy.context.scene.objects:
+    if obj.type in {'MESH', 'FONT'}:
+        obj.select_set(True)
+bpy.ops.object.delete()
+
+# Helper function: Feet/Inches to Meters
+def ft(feet, inches):
+    return (feet + inches / 12.0) * 0.3048
+
+def create_room(name, x, y, width, depth, height=2.8):
+    # Create Floor Slab
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x + width/2, y + depth/2, 0.05))
+    floor = bpy.context.active_object
+    floor.name = f"{name}_Floor"
+    floor.scale = (width, depth, 0.1)
+    
+    # Create Wireframe Volume
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x + width/2, y + depth/2, height/2))
+    room_vol = bpy.context.active_object
+    room_vol.name = f"{name}_Volume"
+    room_vol.scale = (width, depth, height)
+    room_vol.display_type = 'WIRE'
+    
+    # Add Text Label 
+    bpy.ops.object.text_add(location=(x + width/2 - max(0.3, width/4), y + depth/2, 0.15))
+    text = bpy.context.active_object
+    text.data.body = name
+    text.scale = (0.5, 0.5, 0.5)
+
+# 2. Dimensions from Blueprint
+din_w = ft(19, 2)
+din_d = ft(13, 9)
+
+# Left wing utility blocks
+duct_w = ft(4, 0) # Estimated visual width
+kit_w = ft(9, 1)
+kit_d = ft(6, 8)
+toi_w = ft(9, 1)
+toi_d = ft(5, 4)
+duct_d = kit_d + toi_d
+
+# The open space between Kitchen and Bedrooms
+corr_w = din_w - (duct_w + kit_w) 
+corr_d = duct_d
+
+# Right wing blocks
+bed2_w = ft(11, 8)
+bed2_d = ft(13, 6)
+
+balc_w = ft(4, 6)
+balc_d = bed2_d
+
+# FIX: Bottom Bedroom extends under the balcony space to the right outer wall
+bed1_w = bed2_w + balc_w 
+bed1_d = ft(11, 9)
+
+util_w = ft(4, 0)
+util_d = ft(5, 9)
+
+# 3. Build the Map (Origin 0,0 is Bottom-Left of Dining)
+
+# Main Left Area
+create_room("Dining/Liv", 0, 0, din_w, din_d)
+
+# Top Left Area (Stacked on top of the dining room)
+create_room("Duct", 0, din_d, duct_w, duct_d)
+create_room("Kitchen", duct_w, din_d, kit_w, kit_d)
+create_room("Toilet", duct_w, din_d + kit_d, toi_w, toi_d)
+create_room("Open Corridor", duct_w + kit_w, din_d, corr_w, corr_d)
+
+# Main Right Area
+create_room("Bed Room 1", din_w, 0, bed1_w, bed1_d)
+create_room("Bed Room 2", din_w, bed1_d, bed2_w, bed2_d) 
+
+# Attachments
+create_room("Balcony", din_w + bed2_w, bed1_d, balc_w, balc_d)
+# Utility area hangs OFF the bottom right edge of the extended bedroom
+create_room("4x5 Area", din_w + bed1_w - util_w, -util_d, util_w, util_d)
+
+# Reset View
+bpy.ops.view3d.view_all(center=True)
